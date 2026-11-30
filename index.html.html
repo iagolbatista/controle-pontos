@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Pontos • Iago & Letícia</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Banner de aviso caso o Firebase ainda não tenha sido configurado -->
+  <div id="demo-banner" class="demo-banner hidden">
+    <span>⚠️ <strong>Modo Local:</strong> Configure o arquivo <code>config.js</code> com seu Firebase para sincronizar entre PC e celular.</span>
+  </div>
+
+  <!-- Tela de Login (exibida apenas quando o Firebase está ativo e o usuário deslogado) -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="brand-badge">✈️ Milhas & Pontos</div>
+      <h1>Acesso ao Painel</h1>
+      <p>Entre com o e-mail e senha cadastrados para sincronizar os lançamentos de Iago e Letícia.</p>
+      <form id="login-form">
+        <label>
+          E-mail
+          <input type="email" id="login-email" placeholder="seuemail@exemplo.com" required />
+        </label>
+        <label>
+          Senha
+          <input type="password" id="login-password" placeholder="••••••••" required />
+        </label>
+        <p id="login-error" class="error-msg hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Aplicação Principal -->
+  <div id="app-container" class="app-container">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Controle de Pontos</h1>
+          <p class="subtitle">Monitoramento de compras bonificadas</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="segmented-control" id="titular-filter" role="group" aria-label="Filtrar por titular">
+            <button type="button" class="seg-btn active" data-titular="Todos">Todos</button>
+            <button type="button" class="seg-btn" data-titular="Iago">Iago</button>
+            <button type="button" class="seg-btn" data-titular="Letícia">Letícia</button>
+          </div>
+          <button type="button" id="btn-nova-compra" class="btn btn-primary">+ Nova Compra</button>
+          <button type="button" id="btn-logout" class="btn btn-ghost hidden" title="Sair">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Cards de Resumo -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-pending">
+          <span class="kpi-label">A Receber (No prazo)</span>
+          <strong class="kpi-value" id="kpi-aguardando">0 pts</strong>
+          <span class="kpi-sub" id="kpi-aguardando-qtd">0 compras</span>
+        </div>
+        <div class="kpi-card kpi-overdue">
+          <span class="kpi-label">Prazo Vencido / Cobrar</span>
+          <strong class="kpi-value" id="kpi-vencidos">0 pts</strong>
+          <span class="kpi-sub" id="kpi-vencidos-qtd">0 compras</span>
+        </div>
+        <div class="kpi-card kpi-credited">
+          <span class="kpi-label">Já Creditados</span>
+          <strong class="kpi-value" id="kpi-creditados">0 pts</strong>
+          <span class="kpi-sub" id="kpi-creditados-qtd">0 compras</span>
+        </div>
+      </section>
+
+      <!-- Barra de Filtros e Alternância de Visualização -->
+      <section class="toolbar">
+        <div class="filters-row">
+          <select id="filter-status" aria-label="Filtrar por status">
+            <option value="ativos">Em aberto (Aguardando + Vencidos)</option>
+            <option value="todos">Todos os status</option>
+            <option value="vencido">Apenas Prazo Vencido</option>
+            <option value="aguardando_prazo">Aguardando Prazo</option>
+            <option value="aguardando_entrega">Aguardando Entrega</option>
+            <option value="creditado">Creditados</option>
+            <option value="cancelado">Cancelados</option>
+          </select>
+
+          <select id="filter-programa" aria-label="Filtrar por programa">
+            <option value="todos">Todos os programas</option>
+            <option value="Livelo">Livelo</option>
+            <option value="Esfera">Esfera</option>
+            <option value="Smiles">Smiles</option>
+            <option value="Latam Pass">Latam Pass</option>
+            <option value="Azul">Azul</option>
+            <option value="Outro">Outro</option>
+          </select>
+
+          <input type="search" id="filter-busca" placeholder="Buscar loja ou nº pedido..." />
+        </div>
+
+        <div class="view-toggle">
+          <button type="button" class="view-btn active" data-view="cards" title="Visão em Cards">Cards</button>
+          <button type="button" class="view-btn" data-view="tabela" title="Visão em Tabela">Tabela</button>
+        </div>
+      </section>
+
+      <!-- Lista / Grade de Compras -->
+      <section id="lista-compras" class="cards-grid"></section>
+    </main>
+  </div>
+
+  <!-- Modal de Nova Compra / Edição -->
+  <dialog id="modal-compra" class="modal">
+    <form id="form-compra" class="modal-form">
+      <div class="modal-header">
+        <h2 id="modal-titulo">Nova Compra Bonificada</h2>
+        <button type="button" id="btn-fechar-modal" class="btn-close" aria-label="Fechar">&times;</button>
+      </div>
+
+      <input type="hidden" id="compra-id" />
+
+      <div class="form-grid">
+        <label>
+          Titular *
+          <select id="campo-titular" required>
+            <option value="Iago">Iago</option>
+            <option value="Letícia">Letícia</option>
+          </select>
+        </label>
+
+        <label>
+          Programa de Pontos *
+          <select id="campo-programa" required>
+            <option value="Livelo">Livelo</option>
+            <option value="Esfera">Esfera</option>
+            <option value="Smiles">Smiles</option>
+            <option value="Latam Pass">Latam Pass</option>
+            <option value="Azul">Azul</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </label>
+
+        <label>
+          Loja Parceira *
+          <input type="text" id="campo-loja" placeholder="Ex: Amazon, Casas Bahia..." required />
+        </label>
+
+        <label>
+          Nº do Pedido
+          <input type="text" id="campo-pedido" placeholder="Opcional" />
+        </label>
+
+        <label>
+          Valor da Compra (R$) *
+          <input type="number" id="campo-valor" step="0.01" min="0.01" placeholder="100.00" required />
+        </label>
+
+        <label>
+          Multiplicador (pts/R$) *
+          <input type="number" id="campo-multiplicador" step="0.1" min="0.1" placeholder="5" required />
+        </label>
+
+        <label>
+          Data da Compra *
+          <input type="date" id="campo-data-compra" required />
+        </label>
+
+        <label>
+          Data de Entrega do Pedido
+          <input type="date" id="campo-data-entrega" />
+        </label>
+
+        <label>
+          Contar prazo a partir de *
+          <select id="campo-base-prazo" required>
+            <option value="entrega">Data de Entrega do Pedido</option>
+            <option value="compra">Data da Compra</option>
+          </select>
+        </label>
+
+        <label>
+          Prazo para crédito (dias) *
+          <input type="number" id="campo-prazo-dias" min="1" value="45" required />
+        </label>
+      </div>
+
+      <label class="full-width">
+        Observações / Regra da campanha
+        <input type="text" id="campo-obs" placeholder="Ex: Print salvo no Drive, limite de 50k pts..." />
+      </label>
+
+      <!-- Prévia Automática -->
+      <div class="preview-box" id="form-preview">
+        <div>
+          <span>Total estimado:</span>
+          <strong id="preview-pontos">0 pts</strong>
+        </div>
+        <div>
+          <span>Previsão de crédito:</span>
+          <strong id="preview-data">Preencha as datas</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancelar-modal" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar Lançamento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal Rápido para Registrar Data de Entrega -->
+  <dialog id="modal-entrega" class="modal modal-sm">
+    <form id="form-entrega" class="modal-form">
+      <div class="modal-header">
+        <h2>Registrar Entrega</h2>
+        <button type="button" id="btn-fechar-entrega" class="btn-close">&times;</button>
+      </div>
+      <input type="hidden" id="entrega-compra-id" />
+      <p class="modal-desc">Informe quando o pedido foi entregue para iniciar a contagem do prazo de crédito.</p>
+      <label>
+        Data de Entrega *
+        <input type="date" id="input-data-entrega-rapida" required />
+      </label>
+      <div class="modal-footer">
+        <button type="button" id="btn-cancelar-entrega" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar Entrega</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
