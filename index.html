@@ -3,7 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f4f6fb" id="meta-theme-color" />
   <title>Controle de Pontos • Iago & Letícia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem("controle_pontos_theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const theme = saved || (prefersDark ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+      const meta = document.getElementById("meta-theme-color");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#0b0f19" : "#f4f6fb");
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,10 +26,16 @@
     <span>⚠️ <strong>Modo Local:</strong> Configure o arquivo <code>config.js</code> com seu Firebase para sincronizar entre PC e celular.</span>
   </div>
 
-  <!-- Tela de Login (exibida apenas quando o Firebase está ativo e o usuário deslogado) -->
+  <!-- Tela de Login -->
   <section id="auth-screen" class="auth-screen hidden">
     <div class="auth-card">
-      <div class="brand-badge">✈️ Milhas & Pontos</div>
+      <div class="auth-top-row">
+        <div class="brand-badge">✈️ Milhas & Pontos</div>
+        <button type="button" class="theme-toggle-btn js-theme-toggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+          <span class="icon-sun">☀️</span>
+          <span class="icon-moon">🌙</span>
+        </button>
+      </div>
       <h1>Acesso ao Painel</h1>
       <p>Entre com o e-mail e senha cadastrados para sincronizar os lançamentos de Iago e Letícia.</p>
       <form id="login-form">
@@ -28,7 +48,7 @@
           <input type="password" id="login-password" placeholder="••••••••" required />
         </label>
         <p id="login-error" class="error-msg hidden"></p>
-        <button type="submit" class="btn btn-primary btn-full">Entrar</button>
+        <button type="submit" class="btn btn-primary btn-full">Entrar no Painel</button>
       </form>
     </div>
   </section>
@@ -37,16 +57,26 @@
   <div id="app-container" class="app-container">
     <header class="topbar">
       <div class="topbar-inner">
-        <div>
-          <h1>Controle de Pontos</h1>
-          <p class="subtitle">Monitoramento de compras bonificadas</p>
+        <div class="brand-area">
+          <div class="brand-icon" aria-hidden="true">✈️</div>
+          <div>
+            <h1>Controle de Pontos</h1>
+            <p class="subtitle">Monitoramento de compras bonificadas</p>
+          </div>
         </div>
+
         <div class="topbar-actions">
           <div class="segmented-control" id="titular-filter" role="group" aria-label="Filtrar por titular">
             <button type="button" class="seg-btn active" data-titular="Todos">Todos</button>
             <button type="button" class="seg-btn" data-titular="Iago">Iago</button>
             <button type="button" class="seg-btn" data-titular="Letícia">Letícia</button>
           </div>
+
+          <button type="button" id="btn-theme-toggle" class="theme-toggle-btn js-theme-toggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+            <span class="icon-sun">☀️</span>
+            <span class="icon-moon">🌙</span>
+          </button>
+
           <button type="button" id="btn-nova-compra" class="btn btn-primary">+ Nova Compra</button>
           <button type="button" id="btn-logout" class="btn btn-ghost hidden" title="Sair">Sair</button>
         </div>
@@ -54,20 +84,31 @@
     </header>
 
     <main class="main-content">
-      <!-- Cards de Resumo -->
+      <!-- Cards de Resumo (KPIs) -->
       <section class="kpi-grid">
         <div class="kpi-card kpi-pending">
-          <span class="kpi-label">A Receber (No prazo)</span>
+          <div class="kpi-header">
+            <span class="kpi-label">A Receber (No prazo)</span>
+            <span class="kpi-dot" aria-hidden="true"></span>
+          </div>
           <strong class="kpi-value" id="kpi-aguardando">0 pts</strong>
           <span class="kpi-sub" id="kpi-aguardando-qtd">0 compras</span>
         </div>
+
         <div class="kpi-card kpi-overdue">
-          <span class="kpi-label">Prazo Vencido / Cobrar</span>
+          <div class="kpi-header">
+            <span class="kpi-label">Prazo Vencido / Cobrar</span>
+            <span class="kpi-dot" aria-hidden="true"></span>
+          </div>
           <strong class="kpi-value" id="kpi-vencidos">0 pts</strong>
           <span class="kpi-sub" id="kpi-vencidos-qtd">0 compras</span>
         </div>
+
         <div class="kpi-card kpi-credited">
-          <span class="kpi-label">Já Creditados</span>
+          <div class="kpi-header">
+            <span class="kpi-label">Já Creditados</span>
+            <span class="kpi-dot" aria-hidden="true"></span>
+          </div>
           <strong class="kpi-value" id="kpi-creditados">0 pts</strong>
           <span class="kpi-sub" id="kpi-creditados-qtd">0 compras</span>
         </div>
@@ -96,7 +137,7 @@
             <option value="Outro">Outro</option>
           </select>
 
-          <input type="search" id="filter-busca" placeholder="Buscar loja ou nº pedido..." />
+          <input type="search" id="filter-busca" placeholder="Buscar loja, nº pedido ou obs..." />
         </div>
 
         <div class="view-toggle">
@@ -193,11 +234,11 @@
       <!-- Prévia Automática -->
       <div class="preview-box" id="form-preview">
         <div>
-          <span>Total estimado:</span>
+          <span>Total estimado</span>
           <strong id="preview-pontos">0 pts</strong>
         </div>
         <div>
-          <span>Previsão de crédito:</span>
+          <span>Previsão de crédito</span>
           <strong id="preview-data">Preencha as datas</strong>
         </div>
       </div>
