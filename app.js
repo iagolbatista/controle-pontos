@@ -18,6 +18,23 @@ import {
   orderBy
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+// ---------- Controle de Tema (Claro / Noturno) ----------
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("controle_pontos_theme", theme);
+  const meta = document.getElementById("meta-theme-color");
+  if (meta) {
+    meta.setAttribute("content", theme === "dark" ? "#0b0f19" : "#f4f6fb");
+  }
+}
+
+document.querySelectorAll(".js-theme-toggle").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
+});
+
 // Verifica se o Firebase foi configurado
 const isFirebaseConfigured =
   firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("COLE_SUA_API_KEY");
@@ -83,12 +100,23 @@ function formatCurrency(val) {
   });
 }
 
+function getProgramaClass(programa) {
+  const map = {
+    "Livelo": "prog-livelo",
+    "Smiles": "prog-smiles",
+    "Esfera": "prog-esfera",
+    "Latam Pass": "prog-latam",
+    "Azul": "prog-azul"
+  };
+  return map[programa] || "";
+}
+
 // ---------- Motor de Cálculo Automático de Status ----------
 function calcularDetalhesCompra(c) {
   const pontosEsperados = Math.round(Number(c.valor) * Number(c.multiplicador));
   const dataCompraObj = parseLocalDate(c.dataCompra);
   const dataEntregaObj = parseLocalDate(c.dataEntrega);
-  const basePrazo = c.basePrazo || "compra";
+  const basePrazo = c.basePrazo || "entrega";
   const prazoDias = Number(c.prazoDias || 0);
 
   let dataBaseObj = basePrazo === "entrega" ? dataEntregaObj : dataCompraObj;
@@ -196,13 +224,11 @@ async function excluirCompra(id) {
 function renderizarTudo() {
   const processadas = compras.map(calcularDetalhesCompra);
 
-  // Filtra pelo titular selecionado (Todos / Iago / Letícia)
   const porTitular =
     filtroTitular === "Todos"
       ? processadas
       : processadas.filter((c) => c.titular === filtroTitular);
 
-  // Atualiza KPIs
   const aguardando = porTitular.filter(
     (c) => c.statusCalculado === "aguardando_prazo" || c.statusCalculado === "aguardando_entrega"
   );
@@ -212,15 +238,14 @@ function renderizarTudo() {
   const somaPontos = (arr) => arr.reduce((acc, item) => acc + item.pontosEsperados, 0);
 
   document.getElementById("kpi-aguardando").textContent = `${formatNumber(somaPontos(aguardando))} pts`;
-  document.getElementById("kpi-aguardando-qtd").textContent = `${aguardando.length} compra(s)`;
+  document.getElementById("kpi-aguardando-qtd").textContent = `${aguardando.length} ${aguardando.length === 1 ? "compra" : "compras"}`;
 
   document.getElementById("kpi-vencidos").textContent = `${formatNumber(somaPontos(vencidos))} pts`;
-  document.getElementById("kpi-vencidos-qtd").textContent = `${vencidos.length} compra(s)`;
+  document.getElementById("kpi-vencidos-qtd").textContent = `${vencidos.length} ${vencidos.length === 1 ? "compra" : "compras"}`;
 
   document.getElementById("kpi-creditados").textContent = `${formatNumber(somaPontos(creditados))} pts`;
-  document.getElementById("kpi-creditados-qtd").textContent = `${creditados.length} compra(s)`;
+  document.getElementById("kpi-creditados-qtd").textContent = `${creditados.length} ${creditados.length === 1 ? "compra" : "compras"}`;
 
-  // Aplica filtros secundários (Status, Programa, Busca)
   const statusFiltro = document.getElementById("filter-status").value;
   const programaFiltro = document.getElementById("filter-programa").value;
   const buscaFiltro = document.getElementById("filter-busca").value.trim().toLowerCase();
@@ -242,7 +267,6 @@ function renderizarTudo() {
     return true;
   });
 
-  // Ordenação: vencidos primeiro, depois previsão mais próxima
   filtradas.sort((a, b) => {
     const peso = { vencido: 1, aguardando_prazo: 2, aguardando_entrega: 3, creditado: 4, cancelado: 5 };
     if (peso[a.statusCalculado] !== peso[b.statusCalculado]) {
@@ -272,6 +296,7 @@ function renderizarCards(lista) {
   listaEl.innerHTML = lista
     .map((c) => {
       const titularClass = c.titular === "Iago" ? "tag-iago" : "tag-leticia";
+      const progClass = getProgramaClass(c.programa);
       const corBarra =
         c.statusCalculado === "vencido"
           ? "var(--red)"
@@ -288,7 +313,7 @@ function renderizarCards(lista) {
               <div class="loja-title">${c.loja}</div>
               <div class="meta-tags">
                 <span class="tag ${titularClass}">${c.titular}</span>
-                <span class="tag">${c.programa}</span>
+                <span class="tag ${progClass}">${c.programa}</span>
                 ${c.pedido ? `<span class="tag">#${c.pedido}</span>` : ""}
               </div>
             </div>
@@ -356,11 +381,11 @@ function renderizarTabela(lista) {
           .map(
             (c) => `
           <tr>
-            <td><strong>${c.titular}</strong></td>
-            <td>${c.loja}<br><small style="color:var(--muted)">${c.programa}${c.pedido ? ` • #${c.pedido}` : ""}</small></td>
+            <td><span class="tag ${c.titular === "Iago" ? "tag-iago" : "tag-leticia"}">${c.titular}</span></td>
+            <td><strong>${c.loja}</strong><br><span class="tag ${getProgramaClass(c.programa)}" style="margin-top:4px;display:inline-block;">${c.programa}</span>${c.pedido ? ` <small style="color:var(--muted)">#${c.pedido}</small>` : ""}</td>
             <td>C: ${formatDateBR(c.dataCompraObj)}<br>E: ${formatDateBR(c.dataEntregaObj)}</td>
-            <td><strong>${formatDateBR(c.dataPrevistaObj)}</strong><br><small>${c.tempoTexto}</small></td>
-            <td><strong>${formatNumber(c.pontosEsperados)} pts</strong><br><small>${formatCurrency(c.valor)} (${c.multiplicador}x)</small></td>
+            <td><strong>${formatDateBR(c.dataPrevistaObj)}</strong><br><small style="color:var(--muted)">${c.tempoTexto}</small></td>
+            <td><strong style="color:var(--primary)">+${formatNumber(c.pontosEsperados)} pts</strong><br><small style="color:var(--muted)">${formatCurrency(c.valor)} (${c.multiplicador}x)</small></td>
             <td><span class="badge badge-${c.statusCalculado}">${c.statusTexto}</span></td>
             <td>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
@@ -460,7 +485,7 @@ function abrirModalEdicao(item) {
   document.getElementById("campo-multiplicador").value = item.multiplicador;
   document.getElementById("campo-data-compra").value = item.dataCompra || "";
   document.getElementById("campo-data-entrega").value = item.dataEntrega || "";
-  document.getElementById("campo-base-prazo").value = item.basePrazo || "compra";
+  document.getElementById("campo-base-prazo").value = item.basePrazo || "entrega";
   document.getElementById("campo-prazo-dias").value = item.prazoDias || 45;
   document.getElementById("campo-obs").value = item.obs || "";
   atualizarPreviewFormulario();
